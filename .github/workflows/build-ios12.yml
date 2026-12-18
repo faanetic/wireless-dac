@@ -41,13 +41,14 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             clean build
 
+
       # --- OPSIONAL: fake-sign untuk perangkat jailbreak (hapus tanda '#' jika perlu) ---
-      # - name: Fake sign with ldid
-      #   run: |
-      #     brew install ldid
-      #     APP=$(find ios-build/derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n1)
-      #     find "$APP" -name '*.dylib' -exec ldid -S {} \;
-      #     ldid -S "$APP/WirelessDAC"
+     - name: Fake sign with ldid
+         run: |
+           brew install ldid
+           APP=$(find ios-build/derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n1)
+           find "$APP" -name '*.dylib' -exec ldid -S {} \;
+           ldid -S "$APP/WirelessDAC"
 
       - name: Package IPA
         run: |
