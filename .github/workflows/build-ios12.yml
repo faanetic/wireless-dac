@@ -41,14 +41,28 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             clean build
 
+      - name: Fake sign with ldid
+        run: |
+          brew install ldid
+          APP=$(find ios-build/derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n1)
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          echo "Signing $APP with Bundle ID: $BUNDLE_ID"
 
-      # --- OPSIONAL: fake-sign untuk perangkat jailbreak (hapus tanda '#' jika perlu) ---
-     - name: Fake sign with ldid
-         run: |
-           brew install ldid
-           APP=$(find ios-build/derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n1)
-           find "$APP" -name '*.dylib' -exec ldid -S {} \;
-           ldid -S "$APP/WirelessDAC"
+          cat > entitlements.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>application-identifier</key>
+            <string>${BUNDLE_ID}</string>
+            <key>get-task-allow</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+          find "$APP" -name '*.dylib' -exec ldid -S {} \;
+          ldid -Sentitlements.plist "$APP"
 
       - name: Package IPA
         run: |
