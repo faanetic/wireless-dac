@@ -1,0 +1,67 @@
+name: Build iOS 12 IPA (unsigned)
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/build-ios12.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15            # jangan macos-latest: Xcode 16.4 dipin agar target iOS 12.0 tetap didukung
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 16.4
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build (unsigned, iOS 12.0)
+        run: |
+          xcodebuild \
+            -project ios/WirelessDAC.xcodeproj \
+            -scheme WirelessDAC \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ios-build/derived \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            IPHONEOS_DEPLOYMENT_TARGET=12.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      # --- OPSIONAL: fake-sign untuk perangkat jailbreak (hapus tanda '#' jika perlu) ---
+      # - name: Fake sign with ldid
+      #   run: |
+      #     brew install ldid
+      #     APP=$(find ios-build/derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n1)
+      #     find "$APP" -name '*.dylib' -exec ldid -S {} \;
+      #     ldid -S "$APP/WirelessDAC"
+
+      - name: Package IPA
+        run: |
+          APP=$(find ios-build/derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n1)
+          echo "App: $APP"
+          mkdir -p ios-build/ipa/Payload
+          cp -R "$APP" ios-build/ipa/Payload/
+          cd ios-build/ipa
+          zip -qry WirelessDAC.ipa Payload
+          ls -lh WirelessDAC.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WirelessDAC-ipa
+          path: ios-build/ipa/WirelessDAC.ipa
+          if-no-files-found: error
